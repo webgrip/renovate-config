@@ -112,6 +112,16 @@
         ],
         "executionMode": "branch"
       }
+    },
+    {
+      "description": "webgrip/agent-instructions is private and holds agentstd as well as the agent packages. Renovate has no credential for it yet, and a lookup that fails puts a warning on every dashboard, so its pins stay out until the self-hosted config can read it. Until then `agentstd rollout` in agent-instructions moves them.",
+      "matchDatasources": [
+        "git-tags"
+      ],
+      "matchPackageNames": [
+        "https://forgejo.webgrip.dev/webgrip/agent-instructions.git"
+      ],
+      "enabled": false
     }
   ]
 }
