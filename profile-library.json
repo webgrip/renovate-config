@@ -333,6 +333,16 @@
       }
     },
     {
+      "description": "webgrip/agent-instructions is private and holds agentstd as well as the agent packages. Renovate has no credential for it yet, and a lookup that fails puts a warning on every dashboard, so its pins stay out until the self-hosted config can read it. Until then `agentstd rollout` in agent-instructions moves them.",
+      "matchDatasources": [
+        "git-tags"
+      ],
+      "matchPackageNames": [
+        "https://forgejo.webgrip.dev/webgrip/agent-instructions.git"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Minor, patch and pin updates share one branch and open without a dashboard tick. One pull request per run instead of one per dependency: every open branch costs a CI run each time it is rebased. A branch that waits for a person rebases only on a conflict: with behind-base-branch every push to the base branch would rebase it and rerun its CI. Branches that merge themselves set behind-base-branch, because a red result from an old base would otherwise keep them from merging forever.",
       "matchUpdateTypes": [
         "minor",
