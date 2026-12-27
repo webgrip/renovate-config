@@ -18,14 +18,14 @@ const alwaysReview = { group: null, automerge: false, approval: true, soak: '0 d
 const everyGate = expected => ({ reviewed: expected, unattended: expected });
 const ownMajor = { group: null, automerge: false, approval: false, soak: '0 days' };
 const agentPackage = '{{depName}} agent package';
-const agentBranch = (group, install) => ({ ...ownBranch, group, commitType: 'chore', commitScope: 'agents', install });
-const installNew = 'uv tool run --from git+https://forgejo.webgrip.dev/webgrip/agent-standards.git@{{{newValue}}}#subdirectory=cli agentstd install';
+const untilRenovateCanReadIt = { enabled: false };
+const agentBranch = { ...ownBranch, group: agentPackage, commitType: 'chore', commitScope: 'agents' };
+const installNew = 'uv tool run --from git+https://forgejo.webgrip.dev/webgrip/agent-instructions.git@{{{newValue}}}#subdirectory=cli agentstd install';
 const ciTooling = { commitType: 'ci', commitScope: 'tooling' };
 const ciBranch = { group: 'webgrip CI dependencies', automerge: true, approval: false, soak: '0 days', ...ciTooling };
 const ciMajor = { ...ownMajor, group: 'webgrip CI dependencies', ...ciTooling };
 const ciOnly = { workflowRef: deps.webgripCiWorkflow, compositeRef: deps.webgripCiComposite, container: deps.webgripCiContainer, toolchainInput: deps.webgripCiToolchainInput, githubAction: deps.webgripGithubCiAction, miseTask: deps.webgripMiseTaskImage };
 const ships = { npm: deps.webgripNpm, releaseConfig: deps.webgripReleaseConfig, image: deps.webgripImage, gitTag: deps.webgripGitTag, workflowsDefault: deps.workflowsToolchainDefault };
-const installPinned = /^uv tool run --from git\+https:\/\/forgejo\.webgrip\.dev\/webgrip\/agent-standards\.git@v\d+\.\d+\.\d+#subdirectory=cli agentstd install$/;
 
 const policy = [
   ['a major', { ...npm, updateType: 'major' }, { default: tick, reviewed: tick, unattended: tick }],
@@ -57,9 +57,8 @@ const policy = [
     [`a Webgrip ${kind} minor`, { ...update, updateType: 'minor' }, { default: tick, reviewed: ownBranch, unattended: ownBranch }],
   ]),
   ['a Webgrip major', { ...webgrip.image, updateType: 'major' }, { default: tick, reviewed: ownMajor, unattended: ownMajor }],
-  ['a Webgrip agent package major', { ...deps.agentPackage, updateType: 'major' }, { default: { ...tick, group: agentPackage }, reviewed: { ...ownMajor, group: agentPackage, install: installNew }, unattended: { ...ownMajor, group: agentPackage, install: installNew } }],
-  ...[['agent package', deps.agentPackage], ['agentstd pin', deps.agentCli]].map(([what, update]) => [`a Webgrip ${what} minor`, { ...update, updateType: 'minor' }, { default: { ...tick, group: agentPackage }, reviewed: agentBranch(agentPackage, installNew), unattended: agentBranch(agentPackage, installNew) }]),
-  ['a Webgrip skill patch', { ...deps.agentSkill, updateType: 'patch' }, { default: { ...tick, group: 'webgrip/ai-skills skills' }, reviewed: agentBranch('webgrip/ai-skills skills', installPinned), unattended: agentBranch('webgrip/ai-skills skills', installPinned) }],
+  ['a Webgrip agent package major', { ...deps.agentPackage, updateType: 'major' }, { default: { ...tick, group: agentPackage }, ...everyGate({ ...ownMajor, group: agentPackage, install: installNew, ...untilRenovateCanReadIt }) }],
+  ...[['agent package', deps.agentPackage], ['agentstd pin', deps.agentCli]].map(([what, update]) => [`a Webgrip ${what} minor`, { ...update, updateType: 'minor' }, { default: { ...tick, group: agentPackage }, ...everyGate({ ...agentBranch, install: installNew, ...untilRenovateCanReadIt }) }]),
   ...Object.entries(ciOnly).flatMap(([kind, update]) => [
     [`a Webgrip ${kind} in CI files, patch`, { ...update, updateType: 'patch' }, { default: { ...tick, ...ciTooling }, ...everyGate(ciBranch) }],
     [`a Webgrip ${kind} in CI files, minor`, { ...update, updateType: 'minor' }, { default: { ...tick, ...ciTooling }, ...everyGate(ciBranch) }],
@@ -92,8 +91,7 @@ for (const [kind, presets] of Object.entries(presetsByPolicy)) {
         const want = expected[kind];
         const { install, ...rest } = want;
         assert.deepEqual(Object.fromEntries(Object.keys(rest).map(key => [key, actual[key]])), rest);
-        if (install instanceof RegExp) assert.match(actual.install, install);
-        else if (install !== undefined) assert.equal(actual.install, install);
+        if (install !== undefined) assert.equal(actual.install, install);
       });
     }
   }

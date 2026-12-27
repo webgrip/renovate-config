@@ -22,26 +22,6 @@
       "groupName": "{{depName}} agent package",
       "groupSlug": "agent-package-{{{replace '/' '-' depName}}}",
       "separateMajorMinor": true
-    },
-    {
-      "description": "Skills from webgrip/ai-skills share one branch: each skill is its own dependency, and one branch per skill would make every other skill branch conflict on apm.lock.yaml once the first merges.",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchFileNames": [
-        "**/apm.yml",
-        "apm.yml",
-        "**/mise.toml",
-        "mise.toml"
-      ],
-      "matchDatasources": [
-        "git-tags"
-      ],
-      "matchPackageNames": [
-        "https://forgejo.webgrip.dev/webgrip/ai-skills.git"
-      ],
-      "groupName": "webgrip/ai-skills skills",
-      "groupSlug": "agent-skills"
     }
   ]
 }
