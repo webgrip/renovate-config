@@ -25,7 +25,7 @@ records why gate, risk tier and capability are separate questions.
 | 8 | `security-automerge.json` | Security fixes merge themselves |
 | 9 | `parts/first-party.json` | Webgrip's own non-major updates get their own branch, no soak, automerge; their majors open without a tick |
 | 10 | `parts/ci-tooling-group.json` | Webgrip's pins in CI files get a branch of their own, so it commits as `ci` |
-| 11 | `parts/agent-package-group.json` | A branch per agent package, and one for all `webgrip/ai-skills` skills |
+| 11 | `parts/agent-package-group.json` | A branch per agent package |
 | 12 | `docker-arg-pins.json` (`profile-image-set` only) | Capability: Dockerfile `ARG` pins under a `# renovate:` line |
 | last | `parts/preset-bump.json` | The `webgrip/renovate-config` bump, appended to every generated preset |
 
@@ -88,7 +88,7 @@ nobody should find it merged unread. Harbor's proxy projects (`harbor.webgrip.de
 are third-party.
 
 **Webgrip's pins in files that never ship commit as `ci` and release nothing.** The four shared tooling
-repositories (workflows, semantic-release-config, agent-standards, renovate-config) pin each other,
+repositories (workflows, semantic-release-config, agent-instructions, renovate-config) pin each other,
 mostly in CI files, and a release of one asks Renovate to update its consumers. When those bumps
 landed as `fix(deps)`, a release of A merged a bump into B that released B, whose bump merged into A
 and released A again, and each round opened a pull request in every consuming repository. A pin
@@ -130,26 +130,24 @@ holds what it ships needs the same exclusion here.
 
 | Repository | Webgrip pins that commit as `ci(tooling)` | Webgrip pins that keep releasing |
 | --- | --- | --- |
-| `webgrip/renovate-config` | workflows refs and the toolchain `container:` image in `.forgejo/workflows` | the agent-standards tag inside the presets (`fix(deps)`) |
+| `webgrip/renovate-config` | workflows refs and the toolchain `container:` image in `.forgejo/workflows` | none today |
 | `webgrip/semantic-release-config` | workflows refs and the toolchain `container:` image in `.forgejo/workflows` | none today; a `@webgrip/*` package in `package.json` would stay `fix(deps)` |
-| `webgrip/agent-standards` | workflows refs, `toolchain-image:` and the toolchain `container:` image in `.forgejo/workflows` | none today; its release config comes from the toolchain image |
+| `webgrip/agent-instructions` | workflows refs, `toolchain-image:` and the toolchain `container:` image in `.forgejo/workflows` | none today; its release config comes from the toolchain image |
 | `webgrip/workflows` | none | input defaults in `.forgejo/workflows` and `.forgejo/composite-actions` (`fix(deps)`) |
 | any other consumer | the same CI pins | `@webgrip/*` npm packages, Webgrip images in a Dockerfile or chart, tools in `mise.toml` (`fix(deps)`) |
 
 Agent packages in `apm.yml` and `mise.toml` stay `chore(agents)` and the preset bump `chore(renovate)`,
 each in its own branch, for the reasons below and in `parts/preset-bump.json`.
 
-**Agent packages get a branch per package, and the lockfile comes with the bump.**
-`parts/agent-package-group.json` comes after the first-party part, so an agent package leaves the
-shared Webgrip branch for a branch of its own: every pin of `webgrip/agent-standards` in one, every
-`webgrip/ai-skills` skill in another. Two reasons. Renovate takes a branch's post-upgrade task from the first update in the
-branch, sorted by name, so in the shared branch `agentstd install` ran only when agent-standards
-sorted first, and a skill that sorted first gave the command its own version as the tag. And
-every bump rewrites `apm.lock.yaml`, which `apm audit` in `agentstd check` compares with the
-deployed files, so a bump without the install fails CI. A bump of agent-standards installs with
-the CLI from its new tag; any other agent package installs with the agent-standards release named
-in `apm.json`, which this repository's own Renovate keeps current. Agent-package bumps land as
-`chore(agents)` and cut no release: they change what agents read, not what ships.
+**Renovate leaves agent packages alone until it can read them.** `webgrip/agent-instructions` holds
+the packages and the `agentstd` CLI, and it is private. Renovate has no credential for it, and a
+failed lookup puts a warning on every dashboard, so the last rule in `apm.json` turns its pins off.
+The `Propose the standard` workflow in agent-instructions moves them. Once the self-hosted config
+can read the repository, deleting that rule turns the rest on: every pin moves in one branch of its
+own (`parts/agent-package-group.json`, after the first-party part), and `agentstd install` runs from
+the new tag, because every bump rewrites `apm.lock.yaml` and `agentstd check` compares that with the
+deployed files. Agent-package bumps land as `chore(agents)` and cut no release: they change what
+agents read, not what ships.
 
 **Security fixes merge themselves everywhere,** at the lowest version that closes the advisory: the
 smallest change that removes the exposure.
@@ -185,10 +183,5 @@ never-ships updates, Unfold's gate and a GitOps gate are open questions in
 1. **Majors never soak.** The tick is their gate, and a soak on a ticked update discards the tick.
    A ticked major can therefore merge the hour it is released. A soak for majors would need a gate
    other than the tick, such as an automerging major branch, which this repository does not want.
-2. **A skill bump installs with the agent-standards release this preset names, not the one the
-   repository pins.** Renovate cannot read a pin that is not part of the bump. The two differ only
-   while this repository has not yet taken a new agent-standards release, or while a repository
-   is behind on its own agent-standards bump, which then opens at the same time. When the two
-   releases write a different lockfile, CI fails and the skill branch waits for a person.
-3. **Images outside Docker Hub do not soak.** See the timestamp note above. A datasource that reads
+2. **Images outside Docker Hub do not soak.** See the timestamp note above. A datasource that reads
    Harbor's push time would close the gap.

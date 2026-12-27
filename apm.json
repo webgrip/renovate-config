@@ -1,29 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "Keeps the git pins in apm.yml current for agent packages from webgrip's Forgejo.",
-    "Renovate's built-in apm manager only reads the string form (host/owner/repo#ref), and on a non-GitHub host APM itself only splits a subdirectory off that form at prompts/, instructions/ or collections/. webgrip pins packages and skills by subdirectory (packages/<name>, skills/<name>) in the object form (git, path, ref), so these regex managers read that form instead.",
-    "Every bump of an agent package runs `agentstd install` as a post-upgrade task, so apm.lock.yaml and every file APM writes arrive in the same pull request: a bump of webgrip/agent-standards runs the CLI from its new tag, any other package from the agent-standards release this preset names, which Renovate keeps current in this repository. The self-hosted config must allow the two commands (homelab-cluster configmap-forgejo.yaml).",
-    "The branches these bumps land in come from parts/agent-package-group.json, which every gate applies after the first-party part: Renovate takes a branch's post-upgrade task from the first update in it, sorted by name, so an agent package needs a branch of its own for the install to run with the right tag. This overlay itself decides no grouping, so its place in extends does not matter."
+    "Keeps the git pins in apm.yml, and the agentstd pin in mise.toml, current for agent packages from webgrip's Forgejo.",
+    "Renovate's built-in apm manager only reads the string form (host/owner/repo#ref), and on a non-GitHub host APM itself only splits a subdirectory off that form at prompts/, instructions/ or collections/. webgrip pins collections by subdirectory (collections/<name>) in the object form (git, path, ref), so a regex manager reads that form instead.",
+    "A bump runs `agentstd install` from the tag it bumps to as a post-upgrade task, so apm.lock.yaml and every file APM writes arrive in the same pull request. The self-hosted config must allow the two commands (homelab-cluster configmap-forgejo.yaml).",
+    "The branch these bumps land in comes from parts/agent-package-group.json, which every gate applies after the first-party part. This overlay itself decides no grouping, so its place in extends does not matter."
   ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "A skill from webgrip/ai-skills, pinned by its per-skill tag <skill>-vX.Y.Z.",
-      "managerFilePatterns": [
-        "/(^|/)apm\\.ya?ml$/"
-      ],
-      "matchStrings": [
-        "git:\\s*https://forgejo\\.webgrip\\.dev/webgrip/ai-skills\\.git\\s*\\n\\s*path:\\s*skills/(?<depName>[a-z0-9-]+)\\s*\\n\\s*ref:\\s*[a-z0-9-]+-v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ],
-      "datasourceTemplate": "git-tags",
-      "packageNameTemplate": "https://forgejo.webgrip.dev/webgrip/ai-skills.git",
-      "extractVersionTemplate": "^{{{depName}}}-v(?<version>\\d+\\.\\d+\\.\\d+)$",
-      "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
-      "description": "A package from another webgrip repository, such as agent-standards, pinned by a vX.Y.Z tag.",
+      "description": "A package from another webgrip repository, such as agent-instructions, pinned by a vX.Y.Z tag.",
       "managerFilePatterns": [
         "/(^|/)apm\\.ya?ml$/"
       ],
@@ -37,22 +23,22 @@
     },
     {
       "customType": "regex",
-      "description": "The agentstd CLI pinned to an agent-standards tag in mise.toml tasks, so the tool moves with the packages.",
+      "description": "The agentstd CLI pinned to an agent-instructions tag in mise.toml tasks, so the tool moves with the packages.",
       "managerFilePatterns": [
         "/(^|/)mise\\.toml$/"
       ],
       "matchStrings": [
-        "git\\+https://forgejo\\.webgrip\\.dev/webgrip/agent-standards\\.git@(?<currentValue>v\\d+\\.\\d+\\.\\d+)#subdirectory=cli"
+        "git\\+https://forgejo\\.webgrip\\.dev/webgrip/agent-instructions\\.git@(?<currentValue>v\\d+\\.\\d+\\.\\d+)#subdirectory=cli"
       ],
-      "depNameTemplate": "webgrip/agent-standards",
+      "depNameTemplate": "webgrip/agent-instructions",
       "datasourceTemplate": "git-tags",
-      "packageNameTemplate": "https://forgejo.webgrip.dev/webgrip/agent-standards.git",
+      "packageNameTemplate": "https://forgejo.webgrip.dev/webgrip/agent-instructions.git",
       "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
     {
-      "description": "Every pin of an agent package installs with agentstd, so the lockfile and the generated agent files arrive in the bump's pull request. A bump of agent files changes what agents read, not what the repository ships, so it lands as chore(agents) and cuts no release.",
+      "description": "A bump of agent-instructions installs with the agentstd of the tag it bumps to, so the lockfile and the generated agent files match that release and arrive in the same pull request. It changes what agents read, not what the repository ships, so it lands as chore(agents) and cuts no release.",
       "matchManagers": [
         "custom.regex"
       ],
@@ -66,14 +52,14 @@
         "git-tags"
       ],
       "matchPackageNames": [
-        "https://forgejo.webgrip.dev/webgrip/**"
+        "https://forgejo.webgrip.dev/webgrip/agent-instructions.git"
       ],
       "semanticCommitType": "chore",
       "semanticCommitScope": "agents",
       "postUpgradeTasks": {
         "commands": [
           "install-tool uv",
-          "uv tool run --from git+https://forgejo.webgrip.dev/webgrip/agent-standards.git@v0.7.2#subdirectory=cli agentstd install"
+          "uv tool run --from git+https://forgejo.webgrip.dev/webgrip/agent-instructions.git@{{{newValue}}}#subdirectory=cli agentstd install"
         ],
         "fileFilters": [
           "**/*",
@@ -84,37 +70,7 @@
       }
     },
     {
-      "description": "A bump of agent-standards installs with the CLI from the tag it bumps to, so the lockfile and the generated agent files match that release.",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchFileNames": [
-        "**/apm.yml",
-        "apm.yml",
-        "**/mise.toml",
-        "mise.toml"
-      ],
-      "matchDatasources": [
-        "git-tags"
-      ],
-      "matchDepNames": [
-        "webgrip/agent-standards"
-      ],
-      "postUpgradeTasks": {
-        "commands": [
-          "install-tool uv",
-          "uv tool run --from git+https://forgejo.webgrip.dev/webgrip/agent-standards.git@{{{newValue}}}#subdirectory=cli agentstd install"
-        ],
-        "fileFilters": [
-          "**/*",
-          "**/.*",
-          "**/.*/**"
-        ],
-        "executionMode": "branch"
-      }
-    },
-    {
-      "description": "webgrip/agent-instructions is private and holds agentstd as well as the agent packages. Renovate has no credential for it yet, and a lookup that fails puts a warning on every dashboard, so its pins stay out until the self-hosted config can read it. Until then `agentstd rollout` in agent-instructions moves them.",
+      "description": "webgrip/agent-instructions is private and Renovate has no credential for it yet. A lookup that fails puts a warning on every dashboard, so its pins stay out until the self-hosted config can read it. Until then the `Propose the standard` workflow in agent-instructions moves them.",
       "matchDatasources": [
         "git-tags"
       ],
