@@ -3,7 +3,7 @@
   "description": [
     "Keeps the git pins in apm.yml, and the agentstd pin in mise.toml, current for agent packages from webgrip's Forgejo.",
     "Renovate's built-in apm manager only reads the string form (host/owner/repo#ref), and on a non-GitHub host APM itself only splits a subdirectory off that form at prompts/, instructions/ or collections/. webgrip pins collections by subdirectory (collections/<name>) in the object form (git, path, ref), so a regex manager reads that form instead.",
-    "A bump runs `agentstd install` from the tag it bumps to as a post-upgrade task, so apm.lock.yaml and every file APM writes arrive in the same pull request. The self-hosted config must allow the two commands (homelab-cluster configmap-forgejo.yaml).",
+    "A bump runs `agentstd install` from the tag it bumps to as a post-upgrade task, so apm.lock.yaml and every file APM writes arrive in the same pull request. The self-hosted config must allow the two commands (homelab-cluster configmap-forgejo.yaml). webgrip/agent-instructions is private: the lookup and the install read it through the host rule that homelab-cluster gives the Renovate job (agent-instructions-read.externalsecret.yaml).",
     "The branch these bumps land in comes from parts/agent-package-group.json, which every gate applies after the first-party part. This overlay itself decides no grouping, so its place in extends does not matter."
   ],
   "customManagers": [
@@ -68,16 +68,6 @@
         ],
         "executionMode": "branch"
       }
-    },
-    {
-      "description": "webgrip/agent-instructions is private and Renovate has no credential for it yet. A lookup that fails puts a warning on every dashboard, so its pins stay out until the self-hosted config can read it. Until then the `Propose the standard` workflow in agent-instructions moves them.",
-      "matchDatasources": [
-        "git-tags"
-      ],
-      "matchPackageNames": [
-        "https://forgejo.webgrip.dev/webgrip/agent-instructions.git"
-      ],
-      "enabled": false
     }
   ]
 }
