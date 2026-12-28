@@ -139,15 +139,20 @@ holds what it ships needs the same exclusion here.
 Agent packages in `apm.yml` and `mise.toml` stay `chore(agents)` and the preset bump `chore(renovate)`,
 each in its own branch, for the reasons below and in `parts/preset-bump.json`.
 
-**Renovate leaves agent packages alone until it can read them.** `webgrip/agent-instructions` holds
-the packages and the `agentstd` CLI, and it is private. Renovate has no credential for it, and a
-failed lookup puts a warning on every dashboard, so the last rule in `apm.json` turns its pins off.
-The `Propose the standard` workflow in agent-instructions moves them. Once the self-hosted config
-can read the repository, deleting that rule turns the rest on: every pin moves in one branch of its
-own (`parts/agent-package-group.json`, after the first-party part), and `agentstd install` runs from
-the new tag, because every bump rewrites `apm.lock.yaml` and `agentstd check` compares that with the
-deployed files. Agent-package bumps land as `chore(agents)` and cut no release: they change what
-agents read, not what ships.
+**Agent packages get a branch of their own, and the lockfile comes with the bump.**
+`webgrip/agent-instructions` holds the packages and the `agentstd` CLI. Every pin of it, in `apm.yml`
+and in `mise.toml`, moves in one branch (`parts/agent-package-group.json`, after the first-party
+part), and `agentstd install` runs from the new tag, because every bump rewrites `apm.lock.yaml` and
+`agentstd check` compares that with the deployed files. Agent-package bumps land as `chore(agents)`
+and cut no release: they change what agents read, not what ships. A release of agent-instructions
+schedules Renovate for its consumers, so the bump opens within minutes, and a green one merges
+itself under either gate.
+
+The repository is private. homelab-cluster gives the Renovate job a token that reads
+agent-instructions and nothing else, as a host rule on that repository's URL. Renovate hands the
+rule to git for the tag lookup and for the install. Without it the lookup fails and every Dependency
+Dashboard shows a warning. A self-hosted config that lacks the token needs a rule that turns these
+pins off.
 
 **Security fixes merge themselves everywhere,** at the lowest version that closes the advisory: the
 smallest change that removes the exposure.

@@ -18,7 +18,7 @@ const alwaysReview = { group: null, automerge: false, approval: true, soak: '0 d
 const everyGate = expected => ({ reviewed: expected, unattended: expected });
 const ownMajor = { group: null, automerge: false, approval: false, soak: '0 days' };
 const agentPackage = '{{depName}} agent package';
-const untilRenovateCanReadIt = { enabled: false };
+const renovateMovesIt = { enabled: true };
 const agentBranch = { ...ownBranch, group: agentPackage, commitType: 'chore', commitScope: 'agents' };
 const installNew = 'uv tool run --from git+https://forgejo.webgrip.dev/webgrip/agent-instructions.git@{{{newValue}}}#subdirectory=cli agentstd install';
 const ciTooling = { commitType: 'ci', commitScope: 'tooling' };
@@ -57,8 +57,8 @@ const policy = [
     [`a Webgrip ${kind} minor`, { ...update, updateType: 'minor' }, { default: tick, reviewed: ownBranch, unattended: ownBranch }],
   ]),
   ['a Webgrip major', { ...webgrip.image, updateType: 'major' }, { default: tick, reviewed: ownMajor, unattended: ownMajor }],
-  ['a Webgrip agent package major', { ...deps.agentPackage, updateType: 'major' }, { default: { ...tick, group: agentPackage }, ...everyGate({ ...ownMajor, group: agentPackage, install: installNew, ...untilRenovateCanReadIt }) }],
-  ...[['agent package', deps.agentPackage], ['agentstd pin', deps.agentCli]].map(([what, update]) => [`a Webgrip ${what} minor`, { ...update, updateType: 'minor' }, { default: { ...tick, group: agentPackage }, ...everyGate({ ...agentBranch, install: installNew, ...untilRenovateCanReadIt }) }]),
+  ['a Webgrip agent package major', { ...deps.agentPackage, updateType: 'major' }, { default: { ...tick, group: agentPackage }, ...everyGate({ ...ownMajor, group: agentPackage, install: installNew, ...renovateMovesIt }) }],
+  ...[['agent package', deps.agentPackage], ['agentstd pin', deps.agentCli]].map(([what, update]) => [`a Webgrip ${what} minor`, { ...update, updateType: 'minor' }, { default: { ...tick, group: agentPackage }, ...everyGate({ ...agentBranch, install: installNew, ...renovateMovesIt }) }]),
   ...Object.entries(ciOnly).flatMap(([kind, update]) => [
     [`a Webgrip ${kind} in CI files, patch`, { ...update, updateType: 'patch' }, { default: { ...tick, ...ciTooling }, ...everyGate(ciBranch) }],
     [`a Webgrip ${kind} in CI files, minor`, { ...update, updateType: 'minor' }, { default: { ...tick, ...ciTooling }, ...everyGate(ciBranch) }],
@@ -189,6 +189,19 @@ test('profile-image-set reads Dockerfile ARG pins under a renovate directive', (
   assert.equal(found[0]?.groups.currentValue, '24-alpine');
   assert.equal(found[0]?.groups.currentDigest, `sha256:${'a'.repeat(64)}`);
 });
+
+for (const preset of ['apm', 'reviewed', 'unattended']) {
+  test(`${preset} reads every agent-instructions pin in apm.yml and mise.toml`, () => {
+    const pinsIn = (file, text) => JSON.parse(readFileSync(fileOf(preset), 'utf8')).customManagers
+      .filter(manager => manager.managerFilePatterns.some(pattern => new RegExp(pattern.slice(1, -1)).test(file)))
+      .flatMap(manager => manager.matchStrings.flatMap(pattern => [...text.matchAll(new RegExp(pattern, 'g'))]))
+      .map(match => match.groups.currentValue);
+    const collection = (name, ref) => `    - git: https://forgejo.webgrip.dev/webgrip/agent-instructions.git\n      path: collections/${name}\n      ref: ${ref}\n`;
+    const task = (name, tag) => `[tasks.agents-${name}]\nrun = "uvx --from 'git+https://forgejo.webgrip.dev/webgrip/agent-instructions.git@${tag}#subdirectory=cli' agentstd ${name}"\n`;
+    assert.deepEqual(pinsIn('apm.yml', `dependencies:\n  apm:\n${collection('core', 'v0.6.0')}${collection('stack-node', 'v0.6.1')}`), ['v0.6.0', 'v0.6.1']);
+    assert.deepEqual(pinsIn('mise.toml', `${task('install', 'v0.6.0')}${task('check', 'v0.6.1')}`), ['v0.6.0', 'v0.6.1']);
+  });
+}
 
 test('platform-automerge hands the merge to the platform and decides nothing else', () => {
   const overlay = JSON.parse(readFileSync('platform-automerge.json', 'utf8'));
